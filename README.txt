@@ -1,5 +1,5 @@
-BLUESKY SAVER - one-click local backups of Bluesky posts
-==========================================================
+CAIRNKEEP - one-click local backups of Bluesky posts
+=====================================================
 
 WHAT IT DOES
 - Puts a blue "Save" button on every post on bsky.app.
@@ -10,15 +10,15 @@ WHAT IT DOES
   Hover over the button to see the file names.
 
 WHERE FILES GO
-  Downloads / Bluesky / @dem0npaws / dem0npaws-3lbx7kq2a4c2s-01.jpg
-                                     dem0npaws-3lbx7kq2a4c2s-02.jpg
-                                     dem0npaws-3lbx7kq2a4c2s-info.txt
-  The long code (3lbx7kq2a4c2s) is the post's ID, the last part of its link.
+  Downloads / Bluesky / @username / username-postid-01.jpg
+                                    username-postid-02.jpg
+                                    username-postid-info.txt
+  "username" is the account name. "postid" is the post's ID, the last part of its link.
 
 
 INSTALL (one time, about 2 minutes)
 -----------------------------------
-1. Unzip "bluesky-saver.zip". Put the "bluesky-saver" folder somewhere it can STAY
+1. Unzip the download. Put the "cairnkeep" folder somewhere it can STAY
    (for example Documents). Don't delete or move it later: the browser loads it from there.
 
 2. Open the extensions page. Type this in the address bar and press Enter:
@@ -27,14 +27,14 @@ INSTALL (one time, about 2 minutes)
 
 3. Turn on "Developer mode" (a switch in the top-right corner).
 
-4. Click "Load unpacked" (top-left). Pick the "bluesky-saver" folder
+4. Click "Load unpacked" (top-left). Pick the "cairnkeep" folder
    (the one that has manifest.json inside it) and click Select Folder.
 
 5. A settings page opens. Type your Bluesky handle in the backup box if you
    want to save your old likes, then go to bsky.app and refresh the page (F5).
    You should see blue "Save" buttons next to the Like buttons.
 
-Optional: click the puzzle-piece icon in the toolbar and pin "Bluesky Saver".
+Optional: click the puzzle-piece icon in the toolbar and pin "Cairnkeep".
 Clicking its icon opens the settings and the "back up my old likes" tool.
 
 

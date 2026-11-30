@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Bluesky Saver",
-  "version": "1.0.1",
-  "description": "One-click local backups of Bluesky posts: original-quality images, videos, GIFs and a text record of each post.",
+  "name": "Cairnkeep",
+  "version": "1.0.2",
+  "description": "Leave a marker. Keep what you find.",
   "permissions": ["downloads", "storage", "unlimitedStorage"],
   "host_permissions": ["https://*/*"],
   "background": {
@@ -19,7 +19,7 @@
   ],
   "options_page": "options.html",
   "action": {
-    "default_title": "Bluesky Saver - settings and backup",
+    "default_title": "Cairnkeep - settings",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

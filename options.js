@@ -13,7 +13,7 @@ function fillForm() {
 }
 
 function updatePreview() {
-  const vars = { handle: 'dem0npaws', fullhandle: 'dem0npaws.bsky.social', postid: '3lbx7kq2a4c2s', n: '01', hash: 'xq7vzzbe', date: '2026-11-29', did: 'abc123xyz' };
+  const vars = { handle: 'username', fullhandle: 'username.bsky.social', postid: 'postid', n: '01', hash: 'filehash', date: 'YYYY-MM-DD', did: 'accountid' };
   const fill = t => t.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
   const folder = fill($('folder').value || DEFAULT_SETTINGS.folder);
   const file = fill($('file').value || DEFAULT_SETTINGS.file);

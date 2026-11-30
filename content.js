@@ -1,4 +1,4 @@
-// Bluesky Saver - runs on bsky.app. Adds a Save button to every post and
+// Cairnkeep - runs on bsky.app. Adds a Save button to every post and
 // (optionally) saves a post automatically when you click Like.
 (() => {
   const POST_SEL = '[data-testid^="feedItem-by-"], [data-testid^="postThreadItem-by-"]';

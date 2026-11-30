@@ -1,6 +1,8 @@
-# Bluesky Saver
+# Cairnkeep
 
-A small Chrome / Vivaldi extension that keeps **local copies** of Bluesky posts you care about, so they survive deleted posts, deleted accounts, or no internet.
+*Leave a marker. Keep what you find.*
+
+A small Chrome / Vivaldi extension for Bluesky that keeps **local copies** of Bluesky posts you care about, so they survive deleted posts, deleted accounts, or no internet.
 
 - A blue **⬇ Save** button on every post on bsky.app
 - **Liking** a post saves it too (can be turned off)
@@ -12,12 +14,12 @@ A small Chrome / Vivaldi extension that keeps **local copies** of Bluesky posts 
 Files land in your Downloads folder, sorted by author:
 
 ```
-Downloads/Bluesky/@dem0npaws/dem0npaws-3lbx7kq2a4c2s-01.jpg
-                             dem0npaws-3lbx7kq2a4c2s-02.jpg
-                             dem0npaws-3lbx7kq2a4c2s-info.txt
+Downloads/Bluesky/@username/username-postid-01.jpg
+                            username-postid-02.jpg
+                            username-postid-info.txt
 ```
 
-The folder and file name patterns can be changed on the settings page.
+`username` is the account name and `postid` is the last part of the post's link. The folder and file name patterns can be changed on the settings page.
 
 ## Install
 
