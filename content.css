@@ -1,0 +1,26 @@
+.bsk-save {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin: 0 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #1083fe;
+  color: #fff;
+  font: 600 13px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: filter .15s, background .15s;
+}
+.bsk-save:hover { filter: brightness(1.12); }
+.bsk-save:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bsk-save[data-state="saving"] { background: #6b7a8f; cursor: progress; animation: bsk-pulse 1s ease-in-out infinite; }
+.bsk-save[data-state="saved"] { background: #17a34a; }
+.bsk-save[data-state="partial"] { background: #d97706; }
+.bsk-save[data-state="error"] { background: #dc2626; }
+@keyframes bsk-pulse { 50% { opacity: .6; } }

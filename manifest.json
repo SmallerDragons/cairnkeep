@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Bluesky Saver",
+  "version": "1.0.1",
+  "description": "One-click local backups of Bluesky posts: original-quality images, videos, GIFs and a text record of each post.",
+  "permissions": ["downloads", "storage", "unlimitedStorage"],
+  "host_permissions": ["https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://bsky.app/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "Bluesky Saver - settings and backup",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
