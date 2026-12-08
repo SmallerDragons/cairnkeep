@@ -205,7 +205,7 @@ async function runBackup(resume) {
             const r = await patiently(() => savePost(repo, rkey, { settings }));
             if (r.skipped) counts.skipped += 1;
             else if (r.partial) { counts.failed += 1; log(`partly failed: ${like.uri}\n  ${r.failures.join('\n  ')}`); }
-            else { counts.saved += 1; log(`saved @${r.handle}/${rkey} (${r.files.length} files)`); }
+            else { counts.saved += 1; log(`saved @${r.handle}/${rkey} (${r.files.length} file${r.files.length === 1 ? "" : "s"})`); }
           } catch (e) {
             if (stopping) break;
             if (e.gone || /deleted|not found|could not locate|RecordNotFound|RepoNotFound|deactivated|takendown/i.test(e.message)) {

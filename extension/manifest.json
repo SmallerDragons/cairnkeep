@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cairnkeep",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Keep your own copies of posts you like on bsky.app: original images, videos, GIFs and post text, saved to your computer.",
   "homepage_url": "https://github.com/SmallerDragons/cairnkeep",
   "minimum_chrome_version": "116",

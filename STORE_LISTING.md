@@ -48,7 +48,10 @@ Cairnkeep is an independent project and is not affiliated with, endorsed by, or 
 
 **Language:** English
 
-**Graphic assets:** see the image checklist at the bottom of this file.
+**Graphic assets:** ready in [`store-assets/`](store-assets):
+- Store icon: `store-assets/store-icon-128.png`
+- Screenshots, in this order: `store-assets/screenshots/01-save-button.png` … `05-settings.png` (all 1280×800)
+- Small promo tile: `store-assets/promo-tile-440x280.png`
 
 **Official URL:** none (leave empty unless you verify a domain)
 **Homepage URL:** `https://github.com/SmallerDragons/cairnkeep`
@@ -111,7 +114,7 @@ To test: install, open https://bsky.app (no login needed to view public posts), 
 
 ---
 
-## Image checklist
+## Image checklist (for future updates)
 
 | Image | Size (px) | Format | Required? | Notes |
 |---|---|---|---|---|
