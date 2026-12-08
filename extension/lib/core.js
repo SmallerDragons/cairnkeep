@@ -1,10 +1,12 @@
-// Cairnkeep - shared logic used by the background worker and the backup page.
+// Cairnkeep - shared logic used by the background worker, the popup and the settings page.
 //
 // How it gets ORIGINAL quality files:
-//   Every Bluesky account lives on a "PDS" (personal data server). The image/video you
-//   see in the app is a re-compressed copy from Bluesky's CDN. The PDS keeps the actual
+//   Every account on the network lives on a "PDS" (personal data server). The image/video you
+//   see in the app is a re-compressed copy from the CDN. The PDS keeps the actual
 //   uploaded file (a "blob"). We look up the author's PDS and download the blob directly.
 //   If that fails, we fall back to the CDN's "fullsize" copy.
+//
+// Only public, read-only endpoints are used. No login, no tokens, no developer server.
 
 const APPVIEW = 'https://public.api.bsky.app/xrpc';
 
@@ -14,10 +16,19 @@ export const DEFAULT_SETTINGS = {
   saveText: true,          // the "-info.txt" file next to the media
   textOnlyPosts: true,     // save the info file even when a post has no media
   includeQuoted: true,     // also save media from a post that is being quoted
-  folder: 'Bluesky/@{handle}',
+  folder: 'Cairnkeep/@{handle}',
   file: '{handle}-{postid}-{n}',
-  myHandle: ''
+  myHandle: '',
+  backupSpeed: 'gentle'
 };
+
+// Pauses between posts during "back up my likes". There is deliberately no faster option.
+export const BACKUP_SPEEDS = {
+  gentle:   { label: 'Gentle',   delayMs: 3000 },
+  standard: { label: 'Standard', delayMs: 1500 },
+  quick:    { label: 'Quick',    delayMs: 700 }
+};
+export const SPEED_ORDER = ['quick', 'standard', 'gentle'];
 
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get('settings');
@@ -26,15 +37,36 @@ export async function getSettings() {
 
 // ---------- network helpers ----------
 
+export class HttpError extends Error {
+  constructor(status, detail, retryAfterSec) {
+    super(`${status} ${detail || ''}`.trim());
+    this.status = status;
+    this.detail = detail;
+    this.retryAfterSec = retryAfterSec;
+  }
+}
+
+function retryAfterFrom(res) {
+  const ra = res.headers.get('retry-after');
+  if (ra && /^\d+$/.test(ra)) return Number(ra);
+  const reset = res.headers.get('ratelimit-reset'); // unix seconds
+  if (reset && /^\d+$/.test(reset)) return Math.max(5, Number(reset) - Math.floor(Date.now() / 1000));
+  return null;
+}
+
 async function fetchJSON(url) {
-  const res = await fetch(url);
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (e) {
+    const err = new Error('No connection (are you offline?)');
+    err.offline = true;
+    throw err;
+  }
   if (!res.ok) {
     let detail = '';
     try { const j = await res.json(); detail = j.message || j.error || ''; } catch (_) {}
-    const err = new Error(`${res.status} ${detail}`.trim());
-    err.status = res.status;
-    err.detail = detail;
-    throw err;
+    throw new HttpError(res.status, detail, res.status === 429 ? (retryAfterFrom(res) ?? 60) : null);
   }
   return res.json();
 }
@@ -52,7 +84,7 @@ export function cleanHandle(input) {
   s = s.replace(/^https?:\/\//i, '').replace(/^at:\/\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '').trim();
   if (s.startsWith('did:')) return s;
   s = s.toLowerCase();
-  if (s && !s.includes('.')) s += '.bsky.social'; // typed just "speakdevil"
+  if (s && !s.includes('.')) s += '.bsky.social'; // typed just "name"
   return s;
 }
 
@@ -66,17 +98,35 @@ export async function resolveHandle(handleOrDid) {
   return did;
 }
 
+// Returns { pds, handle }. pds is null when the account's server can't be looked up
+// directly (rare self-hosted accounts); we then use the public AppView servers instead.
 export async function resolveDid(did) {
   if (didCache.has(did)) return didCache.get(did);
-  let docUrl;
-  if (did.startsWith('did:plc:')) docUrl = `https://plc.directory/${did}`;
-  else if (did.startsWith('did:web:')) docUrl = `https://${decodeURIComponent(did.slice(8))}/.well-known/did.json`;
-  else throw new Error(`Unsupported account id ${did}`);
-  const doc = await fetchJSON(docUrl);
-  const svc = (doc.service || []).find(s => s.id === '#atproto_pds' || s.id === `${did}#atproto_pds` || s.type === 'AtprotoPersonalDataServer');
-  if (!svc) throw new Error('Could not find the account\'s server');
-  const aka = (doc.alsoKnownAs || []).find(a => a.startsWith('at://'));
-  const info = { pds: svc.serviceEndpoint.replace(/\/$/, ''), handle: aka ? aka.slice(5) : did };
+  let info = null;
+  try {
+    let docUrl;
+    if (did.startsWith('did:plc:')) docUrl = `https://plc.directory/${did}`;
+    else if (did.startsWith('did:web:')) docUrl = `https://${decodeURIComponent(did.slice(8))}/.well-known/did.json`;
+    if (docUrl) {
+      const doc = await fetchJSON(docUrl);
+      const svc = (doc.service || []).find(s => s.id === '#atproto_pds' || s.id === `${did}#atproto_pds` || s.type === 'AtprotoPersonalDataServer');
+      const aka = (doc.alsoKnownAs || []).find(a => a.startsWith('at://'));
+      if (svc) info = { pds: svc.serviceEndpoint.replace(/\/$/, ''), handle: aka ? aka.slice(5) : did };
+    }
+  } catch (e) {
+    // A blocked lookup on a self-hosted account looks the same as being offline,
+    // so only give up here on "slow down"; the next request tells us if we're really offline.
+    if (e.status === 429) throw e;
+  }
+  if (!info) {
+    let handle = did;
+    try {
+      handle = (await fetchJSON(`${APPVIEW}/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`)).handle || did;
+    } catch (e) {
+      if (e.status === 429 || e.offline) throw e;
+    }
+    info = { pds: null, handle };
+  }
   didCache.set(did, info);
   return info;
 }
@@ -96,8 +146,9 @@ export function parseAtUri(uri) {
 }
 
 async function getPostRecord(did, pds, rkey) {
+  const base = pds ? `${pds}/xrpc` : APPVIEW;
   try {
-    return await fetchJSON(`${pds}/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(did)}&collection=app.bsky.feed.post&rkey=${encodeURIComponent(rkey)}`);
+    return await fetchJSON(`${base}/com.atproto.repo.getRecord?repo=${encodeURIComponent(did)}&collection=app.bsky.feed.post&rkey=${encodeURIComponent(rkey)}`);
   } catch (e) {
     if (e.status === 400 || e.status === 404) {
       const err = new Error('Post was deleted (or never existed)');
@@ -127,17 +178,6 @@ export function extractEmbed(embed) {
   } else if (t === 'app.bsky.embed.video') {
     const cid = blobCid(embed.video);
     if (cid) out.media.push({ kind: 'video', cid, mime: embed.video.mimeType || 'video/mp4', alt: embed.alt || '' });
-  } else if (t === 'app.bsky.embed.external') {
-    const ext = embed.external || {};
-    out.external = { uri: ext.uri, title: ext.title, description: ext.description };
-    try {
-      const u = new URL(ext.uri);
-      // GIFs picked from Bluesky's GIF search are Tenor links
-      if (/(^|\.)tenor\.com$/.test(u.hostname) && /\.(gif|webp|mp4)$/i.test(u.pathname)) {
-        const ext2 = u.pathname.split('.').pop().toLowerCase();
-        out.media.push({ kind: 'gif', url: `${u.origin}${u.pathname}`, mime: ext2 === 'mp4' ? 'video/mp4' : `image/${ext2}`, alt: ext.title || '' });
-      }
-    } catch (_) {}
   } else if (t === 'app.bsky.embed.gallery') {
     for (const item of embed.items || []) {
       const blob = item.image || item.video;
@@ -146,6 +186,17 @@ export function extractEmbed(embed) {
       const isVideo = !!item.video || /^video\//.test(blob.mimeType || '');
       out.media.push({ kind: isVideo ? 'video' : 'image', cid, mime: blob.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg'), alt: item.alt || '' });
     }
+  } else if (t === 'app.bsky.embed.external') {
+    const ext = embed.external || {};
+    out.external = { uri: ext.uri, title: ext.title, description: ext.description };
+    try {
+      const u = new URL(ext.uri);
+      // GIFs picked from the app's GIF search are Tenor links
+      if (/(^|\.)tenor\.com$/.test(u.hostname) && /\.(gif|webp|mp4)$/i.test(u.pathname)) {
+        const ext2 = u.pathname.split('.').pop().toLowerCase();
+        out.media.push({ kind: 'gif', url: `${u.origin}${u.pathname}`, mime: ext2 === 'mp4' ? 'video/mp4' : `image/${ext2}`, alt: ext.title || '' });
+      }
+    } catch (_) {}
   } else if (t === 'app.bsky.embed.record') {
     out.quotedUri = embed.record?.uri || null;
   } else if (t === 'app.bsky.embed.recordWithMedia') {
@@ -154,7 +205,7 @@ export function extractEmbed(embed) {
     out.external = inner.external;
     out.quotedUri = embed.record?.record?.uri || null;
   } else {
-    // A kind of post layout this version doesn't know yet: grab any image/video files in it
+    // A post layout this version doesn't know yet: grab any image/video files in it
     const seen = new Set();
     const walk = (node, key) => {
       if (!node || typeof node !== 'object' || key === 'thumb') return;
@@ -218,6 +269,35 @@ export async function isSaved(who, rkey) {
   return !!r[k];
 }
 
+const RECENT_MAX = 25;
+async function addRecent(entry) {
+  const { recent = [] } = await chrome.storage.local.get('recent');
+  const list = [entry, ...recent.filter(r => !(r.did === entry.did && r.rkey === entry.rkey))].slice(0, RECENT_MAX);
+  await chrome.storage.local.set({ recent: list });
+}
+
+// Export / import / clear the "already saved" list (settings page)
+export async function exportSaved() {
+  const all = await chrome.storage.local.get(null);
+  const saved = Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith('s:')));
+  return { app: 'cairnkeep', kind: 'saved-list', version: 1, exportedAt: new Date().toISOString(), count: Object.keys(saved).length, saved };
+}
+
+export async function importSaved(data) {
+  if (!data || data.app !== 'cairnkeep' || typeof data.saved !== 'object') throw new Error('That file is not a Cairnkeep saved-list export');
+  const entries = Object.entries(data.saved).filter(([k, v]) => /^s:[^/]+\/[^/]+$/.test(k) && typeof v === 'number');
+  for (let i = 0; i < entries.length; i += 1000) await chrome.storage.local.set(Object.fromEntries(entries.slice(i, i + 1000)));
+  return entries.length;
+}
+
+export async function clearSaved() {
+  const all = await chrome.storage.local.get(null);
+  const keys = Object.keys(all).filter(k => k.startsWith('s:'));
+  for (let i = 0; i < keys.length; i += 1000) await chrome.storage.local.remove(keys.slice(i, i + 1000));
+  await chrome.storage.local.remove('recent');
+  return keys.length;
+}
+
 // ---------- downloading ----------
 
 function downloadAndWait(url, filename) {
@@ -254,7 +334,7 @@ function textDataUrl(text) {
   return 'data:text/plain;charset=utf-8,' + encodeURIComponent('﻿' + text);
 }
 
-function postLink(handle, rkey) {
+export function postLink(handle, rkey) {
   return `https://bsky.app/profile/${handle}/post/${rkey}`;
 }
 
@@ -271,8 +351,8 @@ function atToLink(uri) {
  * Save one post.
  * @param {string} who   handle or DID of the author
  * @param {string} rkey  the post id (last part of the post link)
- * @param {object} opts  { force: re-save even if already saved, depth: internal }
- * @returns {{ ok, skipped, files: string[], handle, rkey, quoted? }}
+ * @param {object} opts  { force: re-save even if already saved, settings, depth: internal }
+ * @returns {{ ok, skipped, partial, failures, files: string[], handle, rkey, quoted? }}
  */
 export async function savePost(who, rkey, opts = {}) {
   const settings = opts.settings || await getSettings();
@@ -307,15 +387,16 @@ export async function savePost(who, rkey, opts = {}) {
     const urls = [];
     if (m.url) urls.push(m.url);
     if (m.cid) {
-      urls.push(`${pds}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(m.cid)}`);
+      if (pds) urls.push(`${pds}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(m.cid)}`);
       if (m.kind === 'image') urls.push(`https://cdn.bsky.app/img/feed_fullsize/plain/${did}/${m.cid}@${m.mime === 'image/png' ? 'png' : 'jpeg'}`);
     }
-    let lastErr = null;
+    let lastErr = urls.length ? null : new Error('original file not reachable');
     let okUrl = null;
+    let id = null;
     for (const url of urls) {
-      try { await downloadAndWait(url, path); okUrl = url; break; } catch (e) { lastErr = e; }
+      try { id = await downloadAndWait(url, path); okUrl = url; break; } catch (e) { lastErr = e; }
     }
-    if (okUrl) files.push({ path, m, fromCdn: okUrl.includes('cdn.bsky.app') });
+    if (okUrl) files.push({ path, m, id, fromCdn: okUrl.includes('cdn.bsky.app') });
     else failures.push(`${path}: ${lastErr?.message || 'failed'}`);
   }
 
@@ -323,7 +404,7 @@ export async function savePost(who, rkey, opts = {}) {
   if (settings.saveText && (hasMedia || settings.textOnlyPosts)) {
     const name = await getDisplayName(did);
     const lines = [
-      'Bluesky post (saved by Cairnkeep)',
+      'Post saved by Cairnkeep',
       '',
       `Author:   ${name ? name + ' ' : ''}@${handle}`,
       `Account:  ${did}`,
@@ -347,8 +428,8 @@ export async function savePost(who, rkey, opts = {}) {
     lines.push('', '--- Raw record (for archives) ---', JSON.stringify(rec, null, 2), '');
     const infoPath = buildPath(settings, { ...baseVars, n: 'info', hash: 'info' }, 'txt');
     try {
-      await downloadAndWait(textDataUrl(lines.join('\r\n')), infoPath);
-      files.push({ path: infoPath });
+      const id = await downloadAndWait(textDataUrl(lines.join('\r\n')), infoPath);
+      files.push({ path: infoPath, id });
     } catch (e) {
       failures.push(`${infoPath}: ${e.message}`);
     }
@@ -361,6 +442,7 @@ export async function savePost(who, rkey, opts = {}) {
       const q = parseAtUri(quotedUri);
       quoted = await savePost(q.repo, q.rkey, { settings, depth: 1 });
     } catch (e) {
+      if (e.status === 429 || e.offline) throw e;
       quoted = { ok: false, error: e.message };
     }
   }
@@ -370,22 +452,34 @@ export async function savePost(who, rkey, opts = {}) {
   }
   // Only remember it as "saved" when everything worked, so a partial save can be retried
   if (!failures.length) await markSaved([savedKey(did, rkey), savedKey(handle, rkey), savedKey(who, rkey)]);
+  if (depth === 0 && files.length) {
+    await addRecent({
+      did, rkey, handle, at: Date.now(),
+      files: files.length, media: files.filter(f => f.m).length,
+      downloadId: (files.find(f => f.m) || files[0]).id,
+      partial: failures.length > 0
+    });
+  }
   return { ok: failures.length === 0, partial: failures.length > 0, failures, files: files.map(f => f.path), handle, rkey, quoted };
 }
 
 // ---------- backing up past likes ----------
 
-export async function* listLikes(handleOrDid) {
-  const did = await resolveHandle(handleOrDid);
+/**
+ * One page (up to 100) of an account's likes, newest first.
+ * Returns { items: [{ uri, likedAt }], nextCursor } — nextCursor is '' on the last page.
+ * Kept page-by-page so the backup can wait and retry a page if the server asks it to slow down.
+ */
+export async function getLikesPage(did, cursor = '') {
   const { pds } = await resolveDid(did);
-  let cursor = '';
-  do {
-    const url = `${pds}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(did)}&collection=app.bsky.feed.like&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-    const page = await fetchJSON(url);
-    for (const r of page.records || []) {
-      const uri = r.value?.subject?.uri;
-      if (uri && uri.includes('/app.bsky.feed.post/')) yield { uri, likedAt: r.value.createdAt };
-    }
-    cursor = page.cursor && (page.records || []).length ? page.cursor : '';
-  } while (cursor);
+  const base = pds ? `${pds}/xrpc` : APPVIEW;
+  const url = `${base}/com.atproto.repo.listRecords?repo=${encodeURIComponent(did)}&collection=app.bsky.feed.like&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+  const page = await fetchJSON(url);
+  const records = page.records || [];
+  const items = [];
+  for (const r of records) {
+    const uri = r.value?.subject?.uri;
+    if (uri && uri.includes('/app.bsky.feed.post/')) items.push({ uri, likedAt: r.value.createdAt });
+  }
+  return { items, nextCursor: page.cursor && records.length ? page.cursor : '' };
 }

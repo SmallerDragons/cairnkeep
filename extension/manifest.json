@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Cairnkeep",
-  "version": "1.0.2",
-  "description": "Leave a marker. Keep what you find.",
+  "version": "1.1.0",
+  "description": "Keep your own copies of posts you like on bsky.app: original images, videos, GIFs and post text, saved to your computer.",
+  "homepage_url": "https://github.com/SmallerDragons/cairnkeep",
+  "minimum_chrome_version": "116",
   "permissions": ["downloads", "storage", "unlimitedStorage"],
-  "host_permissions": ["https://*/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -19,7 +20,8 @@
   ],
   "options_page": "options.html",
   "action": {
-    "default_title": "Cairnkeep - settings",
+    "default_title": "Cairnkeep",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

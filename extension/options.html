@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cairnkeep settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="ui.css">
+<style>
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; margin-bottom:20px; }
+  h2 { font-size:18px; margin:0 0 12px; }
+  label.row { display:flex; gap:12px; align-items:flex-start; padding:8px 0; cursor:pointer; }
+  label.row input { margin-top:4px; width:18px; height:18px; accent-color:var(--accent); flex:none; }
+  label.row small { display:block; color:var(--muted); }
+  .field { margin: 12px 0; }
+  .field > label { font-weight:600; display:block; margin-bottom:4px; }
+  input[type=text] { width:100%; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font: 14px ui-monospace, Consolas, monospace; }
+  .hint { color:var(--muted); font-size:13px; margin-top:4px; }
+  .preview { margin-top:10px; padding:10px 12px; border-radius:8px; background:var(--bg); font:13px ui-monospace, Consolas, monospace; word-break:break-all; white-space:pre-wrap; }
+  code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:13px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .speeds { display:grid; gap:8px; margin: 8px 0 4px; }
+  .speed { display:flex; gap:12px; align-items:flex-start; padding:10px 12px; border:1px solid var(--line); border-radius:10px; cursor:pointer; }
+  .speed:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .speed input { margin-top:4px; accent-color:var(--accent); flex:none; }
+  .speed small { display:block; color:var(--muted); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:10px; margin-top:16px; }
+  .stat { background:var(--bg); border-radius:10px; padding:10px 12px; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { color:var(--muted); font-size:13px; }
+  .bar { height:8px; background:var(--bg); border-radius:99px; overflow:hidden; margin-top:14px; }
+  .bar div { height:100%; width:0; background:var(--accent); }
+  .bar.running div { width:30%; animation: slide 1.6s ease-in-out infinite; }
+  .bar.done div { width:100%; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  #status { margin-top:12px; font-weight:600; min-height: 1.5em; }
+  #log { margin-top:12px; max-height:220px; overflow:auto; font:12px/1.5 ui-monospace, Consolas, monospace; color:var(--muted); white-space:pre-wrap; }
+  .saved-note { color:var(--green); font-size:13px; margin-left:8px; opacity:0; transition:opacity .3s; font-weight: 400; }
+  .saved-note.show { opacity:1; }
+  .note { border-radius:10px; padding:12px 14px; font-size:14px; margin: 0 0 20px; }
+  .note.info { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .note.warn { background: color-mix(in srgb, var(--amber) 16%, transparent); }
+  .note.quiet { background: var(--bg); color: var(--muted); }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 30px; line-height: 1.7; }
+  footer a { color: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cairn<span class="accent">keep</span></h1>
+  <p class="sub">Every post on bsky.app gets a <b>&#11015; Save</b> button. Files go into your <b>Downloads</b> folder.</p>
+
+  <div class="note info" id="welcome" hidden>
+    <b>Cairnkeep is ready.</b> Open <a href="https://bsky.app" target="_blank" rel="noopener">bsky.app</a> (or refresh it if it's already open). You'll see a <b>&#11015; Save</b> button next to the Like button on every post.
+    Click the Cairnkeep icon in your toolbar for recent saves and quick settings. Tip: pin it using the puzzle-piece icon.
+  </div>
+  <div class="note warn" id="healthWarn" hidden></div>
+
+  <section>
+    <h2>What to save <span class="saved-note" id="savedNote">&#10003; Settings saved</span></h2>
+    <label class="row"><input type="checkbox" id="autoOnLike">
+      <div>Save automatically when I click Like <small>Liking a post also saves it. Un-liking does not delete anything.</small></div></label>
+    <label class="row"><input type="checkbox" id="saveVideos">
+      <div>Save videos and GIFs <small>Images are always saved.</small></div></label>
+    <label class="row"><input type="checkbox" id="saveText">
+      <div>Save a text file with each post <small>Author, link, date, the post text, alt text, and the raw data, in an <code>-info.txt</code> file next to the images.</small></div></label>
+    <label class="row"><input type="checkbox" id="textOnlyPosts">
+      <div>Also save text-only posts <small>Posts without pictures still get their info file.</small></div></label>
+    <label class="row"><input type="checkbox" id="includeQuoted">
+      <div>Also save quoted posts <small>If a post quotes another post, that post's pictures are saved too, in its author's folder.</small></div></label>
+  </section>
+
+  <section>
+    <h2>Folders and file names</h2>
+    <div class="field">
+      <label for="folder">Folder (inside Downloads)</label>
+      <input type="text" id="folder" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="file">File name</label>
+      <input type="text" id="file" spellcheck="false">
+      <div class="hint">You can use: <code>{handle}</code> account name &middot; <code>{postid}</code> post ID &middot; <code>{n}</code> picture number (01, 02…) &middot; <code>{hash}</code> short file fingerprint &middot; <code>{date}</code> date posted &middot; <code>{fullhandle}</code> full handle &middot; <code>{did}</code> permanent account ID.
+      Keep <code>{n}</code> in the file name, or posts with several pictures will overwrite each other.</div>
+    </div>
+    <div class="preview" id="preview"></div>
+    <div class="btns"><button class="secondary" id="resetNames">Reset to default</button></div>
+  </section>
+
+  <section id="backup">
+    <h2>Back up my own likes</h2>
+    <p style="margin-top:0">Goes through everything you've liked, newest first, and saves each post. Anything already saved is skipped. You can stop any time, and <b>Continue</b> picks up where it left off, even after closing the browser.</p>
+    <p class="hint" style="margin-top:-4px">Cairnkeep works one post at a time, from your likes only. It has no way to download a whole profile or someone else's account.</p>
+
+    <div class="field">
+      <label for="myHandle">Your handle</label>
+      <input type="text" id="myHandle" placeholder="yourname.bsky.social (or paste your profile link)" spellcheck="false">
+    </div>
+    <label class="row"><input type="checkbox" id="ownAccount">
+      <div>These are my own likes <small>Back up your own account only.</small></div></label>
+
+    <div class="field">
+      <label>Speed</label>
+      <div class="speeds">
+        <label class="speed"><input type="radio" name="speed" value="gentle">
+          <div><b>Gentle</b> (recommended) <small>Up to about 1,000 posts an hour. Set it and walk away: safe to leave running overnight.</small></div></label>
+        <label class="speed"><input type="radio" name="speed" value="standard">
+          <div><b>Standard</b> <small>Up to about 2,000 posts an hour.</small></div></label>
+        <label class="speed"><input type="radio" name="speed" value="quick">
+          <div><b>Quick</b> <small>Up to about 4,000 posts an hour. Busier for the servers, so they may ask Cairnkeep to slow down. If that happens it pauses briefly and carries on at a gentler speed by itself, so nothing is lost.</small></div></label>
+      </div>
+    </div>
+
+    <div class="note quiet" style="margin:8px 0 0">Keep this tab open while it runs (it can be in the background). Posts that were deleted can't be recovered and are counted as "gone".</div>
+
+    <div class="btns">
+      <button id="start">Start backup</button>
+      <button id="resume" hidden>Continue where I left off</button>
+      <button class="secondary" id="stop" disabled>Stop</button>
+    </div>
+    <div id="status"></div>
+    <div class="bar" id="bar"><div></div></div>
+    <div class="stats">
+      <div class="stat"><b id="cChecked">0</b><span>likes checked</span></div>
+      <div class="stat"><b id="cSaved">0</b><span>newly saved</span></div>
+      <div class="stat"><b id="cSkipped">0</b><span>already saved</span></div>
+      <div class="stat"><b id="cGone">0</b><span>gone (deleted)</span></div>
+      <div class="stat"><b id="cFailed">0</b><span>failed</span></div>
+    </div>
+    <div id="log"></div>
+  </section>
+
+  <section>
+    <h2>Saved list</h2>
+    <p style="margin-top:0">Cairnkeep remembers which posts you've saved so it can show <b style="color:var(--green)">&#10003; Saved</b> on them. <span id="savedCount"></span></p>
+    <p class="hint">Export it to keep a copy or move it to another computer or browser. Your saved files are not touched by any of these buttons.</p>
+    <div class="btns">
+      <button class="secondary" id="exportBtn">Export saved list</button>
+      <button class="secondary" id="importBtn">Import saved list</button>
+      <button class="secondary danger" id="clearBtn">Clear saved list</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+    <div id="listStatus" class="hint" style="margin-top:10px"></div>
+  </section>
+
+  <footer>
+    Cairnkeep <span id="ver"></span> &middot;
+    <a href="https://github.com/SmallerDragons/cairnkeep" target="_blank" rel="noopener">Source</a> &middot;
+    <a href="https://github.com/SmallerDragons/cairnkeep/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a> &middot;
+    <a href="https://github.com/SmallerDragons/cairnkeep/blob/main/TERMS.md" target="_blank" rel="noopener">Terms</a> &middot;
+    <a href="https://github.com/SmallerDragons/cairnkeep/issues" target="_blank" rel="noopener">Report a problem</a><br>
+    Cairnkeep is an independent project. It is not affiliated with, endorsed by, or sponsored by Bluesky Social PBC.<br>
+    Please respect the people whose posts you save: keep copies for yourself, and don't repost their work without permission.
+  </footer>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>

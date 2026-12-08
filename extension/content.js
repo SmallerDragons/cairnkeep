@@ -1,8 +1,13 @@
-// Cairnkeep - runs on bsky.app. Adds a Save button to every post and
-// (optionally) saves a post automatically when you click Like.
+// Cairnkeep - runs on bsky.app. Adds a Save button to every post, saves a post
+// automatically when you click Like (optional), and notices when the site's layout
+// changed in a way that stops the buttons from being added.
 (() => {
   const POST_SEL = '[data-testid^="feedItem-by-"], [data-testid^="postThreadItem-by-"]';
   const POST_LINK = /^\/profile\/([^/]+)\/post\/([^/?#]+)/;
+  // Pages where posts always use the normal post layout (home feed, profiles, single posts).
+  // The "did the site change?" check only judges these, to avoid false alarms elsewhere.
+  const FEED_PAGES = /^\/(?:$|profile\/[^/]+\/?$|profile\/[^/]+\/post\/[^/]+\/?$)/;
+  const VERSION = chrome.runtime.getManifest().version;
   const settings = { autoOnLike: true };
 
   chrome.storage.local.get('settings').then(r => Object.assign(settings, r.settings || {})).catch(() => {});
@@ -26,16 +31,15 @@
 
   function setState(btn, state, detail) {
     btn.dataset.state = state;
-    const label = {
+    btn.textContent = {
       idle: '⬇ Save',
       saving: 'Saving…',
       saved: '✓ Saved',
       partial: '⚠ Partly saved',
       error: '⚠ Retry'
     }[state];
-    btn.textContent = label;
     btn.title = detail || {
-      idle: 'Save this post\'s images, video and text to your Downloads folder',
+      idle: 'Cairnkeep: save this post\'s images, video and text to your computer',
       saving: 'Saving…',
       saved: 'Saved. Click to save again.',
       partial: 'Some files failed. Click to try again.',
@@ -59,7 +63,7 @@
     } catch (e) {
       const msg = String(e.message || e);
       if (/context invalidated/i.test(msg)) {
-        setState(btn, 'error', 'The extension was updated or reloaded. Refresh this page (F5) and try again.');
+        setState(btn, 'error', 'Cairnkeep was updated or reloaded. Refresh this page (F5) and try again.');
       } else {
         setState(btn, 'error', `Saving failed: ${msg}\n\nClick to try again.`);
       }
@@ -123,7 +127,55 @@
     } catch (_) {}
   }
 
-  // Auto-save when you Like something
+  // ---------- "did the site change?" check ----------
+
+  let lastReported = null;
+  async function report(state, detail) {
+    if (state === lastReported) return;
+    lastReported = state;
+    try {
+      await chrome.storage.local.set({ health: { state, detail, at: Date.now(), version: VERSION } });
+    } catch (_) {}
+    if (state === 'broken') showNotice();
+  }
+
+  function checkHealth() {
+    if (!FEED_PAGES.test(location.pathname)) return;
+    const buttons = document.querySelectorAll('.bsk-save').length;
+    const recognised = document.querySelectorAll(POST_SEL).length;
+    const postLinks = document.querySelectorAll('a[href*="/post/"]').length;
+    if (buttons > 0) report('ok');
+    else if (postLinks >= 3) {
+      // Posts are on screen, but none could get a Save button: the layout changed
+      report('broken', recognised ? 'Posts were found, but the Like button could not be located.' : 'Posts could not be recognised on the page.');
+    }
+    // Otherwise nothing has loaded yet (or the page is empty): say nothing
+  }
+
+  function showNotice() {
+    try { if (sessionStorage.getItem('cairnkeep-notice')) return; sessionStorage.setItem('cairnkeep-notice', '1'); } catch (_) {}
+    const box = document.createElement('div');
+    box.className = 'bsk-notice';
+    box.setAttribute('role', 'status');
+    const text = document.createElement('div');
+    text.innerHTML = '<b>Cairnkeep can\'t add its Save buttons right now.</b><br>The site\'s layout seems to have changed. Your saved files are safe. Buttons will come back with an update to Cairnkeep.';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'OK';
+    close.addEventListener('click', () => box.remove());
+    box.append(text, close);
+    document.body.appendChild(box);
+  }
+
+  let healthTimer = null;
+  let lastPath = location.pathname;
+  function scheduleHealthCheck() {
+    clearTimeout(healthTimer);
+    healthTimer = setTimeout(checkHealth, 8000); // give the page time to load its posts
+  }
+
+  // ---------- Auto-save when you Like something ----------
+
   document.addEventListener('click', e => {
     if (!settings.autoOnLike) return;
     const like = e.target.closest && e.target.closest('[data-testid="likeBtn"]');
@@ -146,17 +198,20 @@
     if (area !== 'local') return;
     if (changes.settings) Object.assign(settings, changes.settings.newValue || {});
     for (const [k, c] of Object.entries(changes)) {
-      if (!k.startsWith('s:') || !c.newValue) continue;
+      if (!k.startsWith('s:')) continue;
       for (const b of document.querySelectorAll(`.bsk-save[data-key="${CSS.escape(k)}"]`)) {
-        if (b.dataset.state === 'idle' || b.dataset.state === 'error') setState(b, 'saved', 'Saved. Click to save again.');
+        if (c.newValue && (b.dataset.state === 'idle' || b.dataset.state === 'error')) setState(b, 'saved', 'Saved. Click to save again.');
+        if (!c.newValue && b.dataset.state === 'saved') setState(b, 'idle'); // saved list was cleared
       }
     }
   });
 
   let timer = null;
   new MutationObserver(() => {
+    if (location.pathname !== lastPath) { lastPath = location.pathname; scheduleHealthCheck(); }
     if (timer) return;
     timer = setTimeout(() => { timer = null; scan(); }, 250);
   }).observe(document.body, { childList: true, subtree: true });
   scan();
+  scheduleHealthCheck();
 })();

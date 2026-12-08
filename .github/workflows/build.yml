@@ -1,0 +1,21 @@
+name: Build store zip
+
+on:
+  push:
+    branches: [main]
+    paths: ['extension/**']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: for f in $(find extension -name '*.js'); do node --check "$f"; done
+      - name: Build zip
+        run: sh scripts/build-zip.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cairnkeep-store-zip
+          path: dist/*.zip

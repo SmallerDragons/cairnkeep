@@ -14,14 +14,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
   job
     .then(result => sendResponse({ ok: true, result }))
-    .catch(err => sendResponse({ ok: false, error: err.message || String(err) }));
+    .catch(err => sendResponse({ ok: false, error: err.status === 429 ? 'The server asked to slow down. Wait a minute and try again.' : (err.message || String(err)) }));
   return true; // answer comes later
 });
 
-// Clicking the toolbar icon opens the settings / backup page
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
-
-// First install: show the settings page once
+// First install: show the settings page once, with the welcome note
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === 'install') chrome.runtime.openOptionsPage();
+  if (reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('options.html#welcome') });
 });
