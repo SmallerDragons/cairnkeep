@@ -2,6 +2,8 @@
 
 *Leave a marker. Keep what you find.*
 
+![Cairnkeep adds a Save button next to Like on every post](store-assets/screenshots/01-save-button.png)
+
 Cairnkeep is a small Chrome / Vivaldi extension for bsky.app that keeps **your own local copies** of the posts you care about. Your copies survive deleted posts, deleted accounts, or no internet.
 
 - A **⬇ Save** button next to Like on every post
@@ -54,6 +56,8 @@ Every account on the network lives on a PDS (personal data server). Cairnkeep lo
 | `extension/options.*` | Settings, likes backup, saved-list export/import |
 | `scripts/build-zip.sh` / `.ps1` | Builds the Chrome Web Store upload zip |
 | `STORE_LISTING.md` | Everything to paste into the Web Store dashboard, plus the image checklist |
+| `store-assets/` | Store icon, promo tile and the five 1280×800 screenshots |
+| `PRIVACY.md` / `TERMS.md` | Privacy policy and terms of use |
 
 ## Building the upload zip
 
@@ -62,6 +66,21 @@ Every account on the network lives on a PDS (personal data server). Cairnkeep lo
 - **Mac / Linux:** `sh scripts/build-zip.sh`
 
 Before each store update, bump `"version"` in `extension/manifest.json`.
+
+## Changelog
+
+**1.1.1**: New stacked-stone icons (with a subtle glow so they stay visible on dark toolbars). Store images added.
+
+**1.1.0**: Ready for the Chrome Web Store.
+- No more "all websites" permission: only downloads, storage, and bsky.app
+- Toolbar pop-up with recent saves, a save-on-Like switch, and an "open folder" button
+- Likes backup is limited to your own account, has Gentle / Standard / Quick speeds, backs off automatically when asked to slow down, and resumes after closing the browser
+- Warns you if a site update stops the Save buttons from appearing
+- Export, import, or clear your saved list
+- Files now go to `Downloads/Cairnkeep/` by default
+- Privacy policy and terms of use
+
+**1.0**: First version. Save button, save on Like, original-quality images, videos and GIFs, info file per post, and likes backup.
 
 ---
 
